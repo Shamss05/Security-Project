@@ -9,6 +9,7 @@ urlpatterns = [
     path("register-doctor/", views.register_doctor, name="register-doctor"),
     path("login", views.login),
     path("login/", views.login, name="login"),
+    path("me/", views.me, name="me"),
     path("refresh-token", views.refresh_token),
     path("refresh-token/", views.refresh_token, name="refresh-token"),
     path("logout", views.logout),

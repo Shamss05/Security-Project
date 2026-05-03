@@ -67,6 +67,29 @@ class PhoneValidationMixin:
         return value
 
 
+from authentication.models import User
+
+class UserSerializer(serializers.ModelSerializer):
+    permissions = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ["userId", "email", "fullName", "phoneNo", "role", "permissions", "is_active"]
+
+    def get_permissions(self, obj):
+        return list(obj.get_all_permissions())
+
+    def get_role(self, obj):
+        if obj.is_superuser or obj.groups.filter(name="MasterUser").exists():
+            return "admin"
+        if obj.groups.filter(name="Doctor").exists():
+            return "doctor"
+        if obj.groups.filter(name="Patient").exists():
+            return "patient"
+        return "patient"
+
+
 class RegisterPatientSerializer(
     EmailValidationMixin,
     PasswordValidationMixin,

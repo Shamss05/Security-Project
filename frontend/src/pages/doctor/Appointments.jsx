@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle, Clock, RefreshCw, XCircle } from 'lucide-react';
+import { useAuth } from '../../store/AuthContext';
 import bookingService from '../../services/booking.service';
 import doctorService from '../../services/doctor.service';
 
@@ -19,7 +20,14 @@ const extractAppointmentReport = (history, appointmentId) => {
   return { diagnosis, prescription };
 };
 
+const canAddMedicalReport = (perms) =>
+  Boolean(perms?.includes('clinic_management.add_medicalrecord'));
+
+const canChangeMedicalReport = (perms) =>
+  Boolean(perms?.includes('clinic_management.change_medicalrecord'));
+
 const DoctorAppointments = () => {
+  const { user, refreshUser } = useAuth();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
@@ -105,6 +113,32 @@ const DoctorAppointments = () => {
       isMounted = false;
     };
   }, [appointments]);
+
+  useEffect(() => {
+    refreshUser?.();
+  }, [refreshUser]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshUser?.();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshUser]);
+
+  useEffect(() => {
+    if (!reportOpenId || user?.role === 'admin') return;
+    const report = reportByAppointment[reportOpenId];
+    const existing = Boolean(report?.diagnosis?.diagnosis || report?.prescription?.prescription);
+    const allowed = existing
+      ? canChangeMedicalReport(user?.permissions)
+      : canAddMedicalReport(user?.permissions);
+    if (!allowed) {
+      setReportOpenId(null);
+    }
+  }, [reportOpenId, user?.permissions, user?.role, reportByAppointment]);
 
   const filteredAppointments = useMemo(() => {
     if (statusFilter === 'all') return appointments;
@@ -307,19 +341,28 @@ const DoctorAppointments = () => {
                       >
                         View Report
                       </button>
-                      <button
-                        onClick={() => openReportForm(app)}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-primary-600 text-white text-sm font-bold hover:bg-primary-700"
-                      >
-                        {hasExistingReport(app.id) ? 'Edit Medical Report' : 'Add Medical Report'}
-                      </button>
+                      {(hasExistingReport(app.id)
+                        ? canChangeMedicalReport(user?.permissions)
+                        : canAddMedicalReport(user?.permissions)) &&
+                        user?.role !== 'admin' && (
+                        <button
+                          onClick={() => openReportForm(app)}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-primary-600 text-white text-sm font-bold hover:bg-primary-700"
+                        >
+                          {hasExistingReport(app.id) ? 'Edit Medical Report' : 'Add Medical Report'}
+                        </button>
+                      )}
                     </>
                   )}
                   {app.status !== 'booked' && <Clock className="w-4 h-4 text-slate-400" />}
                 </div>
               </div>
 
-              {reportOpenId === app.id && (
+              {reportOpenId === app.id &&
+                (hasExistingReport(app.id)
+                  ? canChangeMedicalReport(user?.permissions)
+                  : canAddMedicalReport(user?.permissions)) &&
+                user?.role !== 'admin' && (
                 <div className="mt-4 border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
                   <h3 className="font-bold text-slate-900">Medical Report</h3>
                   <textarea

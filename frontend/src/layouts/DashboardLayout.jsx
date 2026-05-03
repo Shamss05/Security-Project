@@ -15,7 +15,8 @@ import {
   ChevronRight,
   Menu,
   X,
-  Bell
+  Bell,
+  ShieldCheck
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -133,25 +134,49 @@ const DashboardLayout = ({ role }) => {
   const navItems = {
     patient: [
       { icon: LayoutDashboard, label: 'Dashboard', path: '/patient/dashboard' },
-      { icon: Calendar, label: 'My Bookings', path: '/patient/bookings' },
-      { icon: User, label: 'Medical Profile', path: '/patient/profile' },
-      { icon: ClipboardList, label: 'Medical History', path: '/patient/history' },
+      { icon: Calendar, label: 'My Bookings', path: '/patient/bookings', permission: 'clinic_management.view_appointment' },
+      { icon: User, label: 'Medical Profile', path: '/patient/profile', permission: 'clinic_management.view_medicalrecord' },
+      { icon: ClipboardList, label: 'Medical History', path: '/patient/history', permission: 'clinic_management.view_medicalrecord' },
     ],
     doctor: [
-      { icon: Clock, label: 'Manage Slots', path: '/doctor/availability' },
-      { icon: Users, label: 'My Patients', path: '/doctor/patients' },
-      { icon: Calendar, label: 'Appointments', path: '/doctor/appointments' },
+      { 
+        icon: Clock, 
+        label: 'Manage Slots', 
+        path: '/doctor/availability', 
+        permission: [
+          'clinic_management.view_doctorschedule', 
+          'clinic_management.add_doctorschedule', 
+          'clinic_management.change_doctorschedule'
+        ] 
+      },
+      { icon: Users, label: 'My Patients', path: '/doctor/patients', permission: 'clinic_management.view_medicalrecord' },
+      { icon: Calendar, label: 'Appointments', path: '/doctor/appointments', permission: 'clinic_management.view_appointment' },
+      { icon: Calendar, label: 'Book Appointment', path: '/doctors', permission: 'clinic_management.add_appointment' },
+      { icon: Calendar, label: 'My Bookings', path: '/patient/bookings', permission: 'clinic_management.add_appointment' },
       { icon: User, label: 'Doctor Profile', path: '/doctor/profile' },
     ],
     admin: [
       { icon: LayoutDashboard, label: 'Admin Panel', path: '/admin/dashboard' },
       { icon: Users, label: 'Manage Users', path: '/admin/users' },
       { icon: Users, label: 'Manage Doctors', path: '/admin/doctors' },
+      { icon: ShieldCheck, label: 'Permissions', path: '/admin/permissions' },
       { icon: Calendar, label: 'All Bookings', path: '/admin/bookings' },
     ]
   };
 
-  const currentNavItems = navItems[role] || [];
+  const hasPermission = (item) => {
+    if (!item.permission) return true;
+    if (role === 'admin') return true;
+    
+    // Handle array of permissions (OR logic)
+    if (Array.isArray(item.permission)) {
+      return item.permission.some(p => user?.permissions?.includes(p));
+    }
+    
+    return user?.permissions?.includes(item.permission);
+  };
+
+  const currentNavItems = (navItems[role] || []).filter(hasPermission);
   const visibleNotifications = notifications.slice(0, 5);
   const unseenNotificationsCount = notifications.filter(
     (notification) => notification?.id && !seenNotificationIds.has(notification.id)
@@ -236,7 +261,9 @@ const DashboardLayout = ({ role }) => {
               <button
                 type="button"
                 onClick={() => setIsNotificationsOpen((value) => !value)}
-                className="relative w-10 h-10 flex items-center justify-center text-slate-600 hover:text-primary-600 hover:bg-slate-100 rounded-xl transition-colors"
+                className={`relative w-10 h-10 flex items-center justify-center text-slate-600 hover:text-primary-600 hover:bg-slate-100 rounded-xl transition-colors ${
+                  !user?.permissions?.includes('clinic_management.view_notification') && role !== 'admin' ? 'hidden' : ''
+                }`}
                 aria-label="Notifications"
               >
                 <Bell className="w-5 h-5" />

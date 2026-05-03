@@ -214,6 +214,7 @@ class AuthService:
                     "access_token": str(access_token),
                     "refresh_token": str(refresh_token),
                     "access_token_expires_in": cls._access_token_expires_in_seconds(),
+                    "permissions": list(user.get_all_permissions()),
                 },
             }
         except serializers.ValidationError as e:

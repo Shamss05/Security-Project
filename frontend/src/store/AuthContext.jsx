@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import authService from '../services/auth.service';
 
 const AuthContext = createContext();
@@ -17,13 +17,36 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedUser = authService.getCurrentUser();
+    const initAuth = async () => {
+      const savedUser = authService.getCurrentUser();
+      const savedToken = localStorage.getItem('token');
+      
+      if (savedToken) {
+        setToken(savedToken);
+        // Always try to fetch latest user info if token exists
+        const latestUser = await authService.getMe();
+        if (latestUser) {
+          setUser(latestUser);
+        } else if (savedUser) {
+          // Fallback to saved user if request fails but token exists
+          setUser(savedUser);
+        }
+      }
+      setLoading(false);
+    };
+
+    initAuth();
+  }, []);
+
+  const refreshUser = useCallback(async () => {
     const savedToken = localStorage.getItem('token');
-    if (savedUser && savedToken) {
-      setUser(savedUser);
-      setToken(savedToken);
+    if (!savedToken) return null;
+    const latestUser = await authService.getMe();
+    if (latestUser) {
+      setUser(latestUser);
+      return latestUser;
     }
-    setLoading(false);
+    return null;
   }, []);
 
   const login = async (email, password) => {
@@ -69,6 +92,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     register,
     updateUserProfile,
+    refreshUser,
     isAuthenticated: !!user,
     role: user?.role,
   };

@@ -10,10 +10,11 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const url = config?.url || '';
-  const isAuthEndpoint = url.startsWith('/auth/');
+  // Check if it's an auth endpoint - more robust check
+  const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh');
 
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
-    if (typeof config.headers?.delete === 'function') {
+    if (config.headers && typeof config.headers.delete === 'function') {
       config.headers.delete('Content-Type');
     } else if (config.headers) {
       delete config.headers['Content-Type'];
@@ -21,18 +22,44 @@ api.interceptors.request.use((config) => {
   }
 
   const token = localStorage.getItem('token');
-  if (token && !isAuthEndpoint && !token.startsWith('mock-token-')) {
-    config.headers.Authorization = `Bearer ${token}`;
+  
+  // Only add token if it exists and is not a mock token
+  if (token && !isAuthEndpoint && token !== 'null' && token !== 'undefined') {
+    // For Axios 1.x, we should ensure headers object exists and set it properly
+    if (!config.headers) {
+      config.headers = {};
+    }
+    
+    // Support both object-style and AxiosHeaders style
+    if (typeof config.headers.set === 'function') {
+      config.headers.set('Authorization', `Bearer ${token}`);
+    } else {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
   }
+  
   return config;
+}, (error) => {
+  return Promise.reject(error);
 });
 
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401) {
+    // Only clear token if it's a genuine 401, not on a login attempt,
+    // and not if we explicitly asked to skip clearing (e.g. during role inference)
+    if (
+      error?.response?.status === 401 && 
+      !error.config?.url?.includes('/auth/login') &&
+      !error.config?._skipAuthError
+    ) {
+      console.warn('Unauthorized request, clearing local storage');
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      // Redirect to login if not already there
+      if (!window.location.pathname.includes('/login')) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   }

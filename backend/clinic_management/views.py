@@ -1,6 +1,7 @@
 from datetime import timedelta
 from uuid import UUID
 
+from django.contrib.auth.models import Group, Permission
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
@@ -42,6 +43,7 @@ from clinic_management.serializers import (
     DoctorScheduleCreateSerializer,
     DoctorScheduleSerializer,
     FollowUpAppointmentCreateSerializer,
+    GroupPermissionSerializer,
     MedicalHistorySerializer,
     NotificationSerializer,
     PatientDiagnosisCreateSerializer,
@@ -50,6 +52,7 @@ from clinic_management.serializers import (
     PatientPrescriptionCreateSerializer,
     PatientPrescriptionSerializer,
     PatientPrescriptionUpdateSerializer,
+    PermissionSerializer,
     ReviewCreateSerializer,
     ReviewSerializer,
     TimeSlotSerializer,
@@ -341,6 +344,10 @@ class AppointmentViewSet(
     pagination_class = DefaultPagination
 
     def get_queryset(self):
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return Appointment.objects.none()
+
         queryset = Appointment.objects.select_related(
             "doctorId",
             "patientId",
@@ -349,20 +356,29 @@ class AppointmentViewSet(
             "timeSlotId__scheduleId__doctorId",
         ).order_by("-createdAt")
 
-        if is_admin_user(self.request.user):
+        if is_admin_user(user):
             return queryset
 
-        patient = get_patient_for_user(self.request.user)
-        if patient is not None:
-            return queryset.filter(patientId=patient)
+        user_filters = Q()
+        has_filter = False
+        as_role = self.request.query_params.get("as_role")
+        
+        patient = get_patient_for_user(user)
+        if patient is not None and (not as_role or as_role == "patient"):
+            user_filters |= Q(patientId=patient)
+            has_filter = True
 
-        doctor = get_doctor_for_user(self.request.user)
-        if doctor is not None:
+        doctor = get_doctor_for_user(user)
+        if doctor is not None and (not as_role or as_role == "doctor"):
             if self.action in {"update", "partial_update"}:
                 return queryset
-            return queryset.filter(doctorId=doctor)
+            user_filters |= Q(doctorId=doctor)
+            has_filter = True
 
-        return Appointment.objects.none()
+        if not has_filter:
+            return Appointment.objects.none()
+
+        return queryset.filter(user_filters)
 
     @action(detail=False, methods=["post"], url_path="book")
     def book(self, request):
@@ -805,7 +821,6 @@ class PatientMedicalHistoryView(APIView):
 class AdminUserViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
-    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     serializer_class = UserAdminSerializer
@@ -815,7 +830,28 @@ class AdminUserViewSet(
     def get_queryset(self):
         if not is_admin_user(self.request.user):
             raise PermissionDenied("Admin access required")
-        return User.objects.all().order_by("createdAt")
+        
+        allowed_codenames = [
+            'view_appointment', 'add_appointment', 'change_appointment',
+            'view_medicalrecord', 'add_medicalrecord', 'change_medicalrecord',
+            'add_patientdiagnosis', 'change_patientdiagnosis', 'view_patientdiagnosis',
+            'add_patientprescription', 'change_patientprescription', 'view_patientprescription',
+            'add_doctorschedule', 'change_doctorschedule', 'view_doctorschedule',
+            'add_review', 'view_review',
+            'view_notification'
+        ]
+        permissions_qs = Permission.objects.filter(codename__in=allowed_codenames)
+        
+        return User.objects.all().prefetch_related(
+            Prefetch("user_permissions", queryset=permissions_qs)
+        ).order_by("createdAt")
+
+    def destroy(self, request, *args, **kwargs):
+        if not is_admin_user(self.request.user):
+             raise PermissionDenied("Only admins can delete users")
+        user = self.get_object()
+        user.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def partial_update(self, request, *args, **kwargs):
         user = self.get_object()
@@ -826,12 +862,31 @@ class AdminUserViewSet(
             "last_name": "last_name",
             "phoneNo": "phoneNo",
             "is_active": "is_active",
+            "user_permission_ids": "user_permissions",
         }
 
         update_fields = []
         for key, value in request.data.items():
             if key not in field_map:
                 raise ValidationError({key: ["Field cannot be updated"]})
+
+            if key == "user_permission_ids":
+                # Validate that the provided permissions are in the whitelist
+                allowed_codenames = [
+                    'view_appointment', 'add_appointment', 'change_appointment',
+                    'view_medicalrecord', 'add_medicalrecord', 'change_medicalrecord',
+                    'add_patientdiagnosis', 'change_patientdiagnosis', 'view_patientdiagnosis',
+                    'add_patientprescription', 'change_patientprescription', 'view_patientprescription',
+                    'add_doctorschedule', 'change_doctorschedule', 'view_doctorschedule',
+                    'add_review', 'view_review',
+                    'view_notification'
+                ]
+                valid_permissions = Permission.objects.filter(
+                    codename__in=allowed_codenames
+                ).filter(id__in=value)
+                user.user_permissions.set(valid_permissions)
+                continue
+
             target_field = field_map[key]
             setattr(user, target_field, value)
             update_fields.append(target_field)
@@ -976,3 +1031,59 @@ class AdminReviewViewSet(
         return Review.objects.select_related(
             "doctorId", "patientId", "appointmentId"
         ).order_by("-createdAt")
+
+
+class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = PermissionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        if not is_admin_user(self.request.user):
+            raise PermissionDenied("Admin access required")
+        
+        # Whitelist of codenames based on your distribution (Patient & Doctor)
+        allowed_codenames = [
+            'view_appointment', 'add_appointment', 'change_appointment',
+            'view_medicalrecord', 'add_medicalrecord', 'change_medicalrecord',
+            'add_patientdiagnosis', 'change_patientdiagnosis', 'view_patientdiagnosis',
+            'add_patientprescription', 'change_patientprescription', 'view_patientprescription',
+            'add_doctorschedule', 'change_doctorschedule', 'view_doctorschedule',
+            'add_review', 'view_review',
+            'view_notification'
+        ]
+        
+        return Permission.objects.filter(
+            codename__in=allowed_codenames
+        ).order_by("content_type__app_label", "codename")
+
+
+class GroupPermissionViewSet(viewsets.ModelViewSet):
+    serializer_class = GroupPermissionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        if not is_admin_user(self.request.user):
+            raise PermissionDenied("Admin access required")
+        
+        allowed_codenames = [
+            'view_appointment', 'add_appointment', 'change_appointment',
+            'view_medicalrecord', 'add_medicalrecord', 'change_medicalrecord',
+            'add_patientdiagnosis', 'change_patientdiagnosis', 'view_patientdiagnosis',
+            'add_patientprescription', 'change_patientprescription', 'view_patientprescription',
+            'add_doctorschedule', 'change_doctorschedule', 'view_doctorschedule',
+            'add_review', 'view_review',
+            'view_notification'
+        ]
+        
+        # Prefetch only allowed permissions
+        permissions_qs = Permission.objects.filter(codename__in=allowed_codenames)
+        
+        return Group.objects.all().prefetch_related(
+            Prefetch("permissions", queryset=permissions_qs)
+        ).order_by("name")
+
+    def create(self, request, *args, **kwargs):
+        raise PermissionDenied("Group creation via this API is not allowed")
+
+    def destroy(self, request, *args, **kwargs):
+        raise PermissionDenied("Group deletion via this API is not allowed")

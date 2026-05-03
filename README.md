@@ -8,4 +8,4 @@ Project documentation has been centralized under the `docs` folder.
 - Docker exec commands: `docs/docker/exec-commands.md`
 - Auth API contract: `docs/api/authentication.md`
 - Clinic API contract: `docs/api/clinic-management.md`
-- Frontend (Vite template) notes: `docs/frontend/vite-readme.md`
+- Frontend (Vite template) notes: `docs/frontend/vite-readme.md`"# Security-Project" 

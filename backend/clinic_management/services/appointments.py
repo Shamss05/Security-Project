@@ -30,6 +30,28 @@ def get_patient_for_user(user):
     try:
         return Patient.objects.get(pk=user.pk)
     except Patient.DoesNotExist:
+        # If user has permission to add appointment, ensure a Patient record exists
+        if user.is_authenticated and user.has_perm("clinic_management.add_appointment"):
+            try:
+                # Use a transaction to ensure we don't leave things in a broken state
+                with transaction.atomic():
+                    # We use a direct database check and insert to avoid Django's 
+                    # multi-table inheritance creation side-effects which often 
+                    # try to re-create the parent User record.
+                    from django.db import connection
+                    with connection.cursor() as cursor:
+                        # Check if it exists first
+                        cursor.execute("SELECT 1 FROM authentication_patient WHERE user_ptr_id = %s", [str(user.pk)])
+                        if not cursor.fetchone():
+                            cursor.execute(
+                                "INSERT INTO authentication_patient (user_ptr_id, medical_notes) VALUES (%s, %s)",
+                                [str(user.pk), ""]
+                            )
+                    return Patient.objects.get(pk=user.pk)
+            except Exception as e:
+                import logging
+                logging.error(f"Failed to auto-create patient profile: {e}")
+                return None
         return None
 
 

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone as dt_timezone, date as dt_date
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.contrib.auth.models import Group, Permission
 from django.db.models import Avg, Exists, OuterRef
 from rest_framework import serializers
 
@@ -37,9 +38,15 @@ def serialize_slot_datetime(slot, value, request):
 def resolve_user_role(user):
     if user.is_superuser or user.groups.filter(name="MasterUser").exists():
         return "admin"
-    if user.groups.filter(name="Doctor").exists():
+    if (
+        user.groups.filter(name="Doctor").exists()
+        or user.has_perm("clinic_management.view_doctorschedule")
+    ):
         return "doctor"
-    if user.groups.filter(name="Patient").exists():
+    if (
+        user.groups.filter(name="Patient").exists()
+        or user.has_perm("clinic_management.add_appointment")
+    ):
         return "patient"
     return None
 
@@ -354,11 +361,38 @@ class NotificationSerializer(serializers.ModelSerializer):
         fields = ["id", "userId", "message", "type", "sentAt"]
 
 
+class PermissionSerializer(serializers.ModelSerializer):
+    app_label = serializers.CharField(source="content_type.app_label", read_only=True)
+    model = serializers.CharField(source="content_type.model", read_only=True)
+
+    class Meta:
+        model = Permission
+        fields = ["id", "name", "codename", "app_label", "model"]
+
+
 class UserAdminSerializer(serializers.ModelSerializer):
     first_Name = serializers.CharField(source="first_name", read_only=True)
     last_Name = serializers.CharField(source="last_name", read_only=True)
     role = serializers.SerializerMethodField()
     pfpUrl = serializers.SerializerMethodField()
+    user_permissions = PermissionSerializer(many=True, read_only=True)
+    user_permission_ids = serializers.PrimaryKeyRelatedField(
+        queryset=Permission.objects.filter(
+            codename__in=[
+                'view_appointment', 'add_appointment', 'change_appointment',
+                'view_medicalrecord', 'add_medicalrecord', 'change_medicalrecord',
+                'add_patientdiagnosis', 'change_patientdiagnosis', 'view_patientdiagnosis',
+                'add_patientprescription', 'change_patientprescription', 'view_patientprescription',
+                'add_doctorschedule', 'change_doctorschedule', 'view_doctorschedule',
+                'add_review', 'view_review',
+                'view_notification'
+            ]
+        ),
+        many=True,
+        write_only=True,
+        source="user_permissions",
+        required=False,
+    )
 
     class Meta:
         model = User
@@ -372,6 +406,8 @@ class UserAdminSerializer(serializers.ModelSerializer):
             "is_active",
             "role",
             "pfpUrl",
+            "user_permissions",
+            "user_permission_ids",
         ]
 
     def get_role(self, obj):
@@ -391,3 +427,27 @@ class DoctorAdminSerializer(DoctorListSerializer):
 
     class Meta(DoctorListSerializer.Meta):
         fields = DoctorListSerializer.Meta.fields + ["is_active"]
+
+
+class GroupPermissionSerializer(serializers.ModelSerializer):
+    permissions = PermissionSerializer(many=True, read_only=True)
+    permission_ids = serializers.PrimaryKeyRelatedField(
+        queryset=Permission.objects.filter(
+            codename__in=[
+                'view_appointment', 'add_appointment', 'change_appointment',
+                'view_medicalrecord', 'add_medicalrecord', 'change_medicalrecord',
+                'add_patientdiagnosis', 'change_patientdiagnosis', 'view_patientdiagnosis',
+                'add_patientprescription', 'change_patientprescription', 'view_patientprescription',
+                'add_doctorschedule', 'change_doctorschedule', 'view_doctorschedule',
+                'add_review', 'view_review',
+                'view_notification'
+            ]
+        ),
+        many=True,
+        write_only=True,
+        source="permissions",
+    )
+
+    class Meta:
+        model = Group
+        fields = ["id", "name", "permissions", "permission_ids"]

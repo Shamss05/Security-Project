@@ -36,7 +36,7 @@ const formatReviewDate = (value) => {
 const DoctorProfile = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [doctor, setDoctor] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -129,7 +129,11 @@ const DoctorProfile = () => {
       });
       setBookingSuccess(true);
       setTimeout(() => {
-        navigate('/patient/dashboard');
+        if (user?.role === 'doctor') {
+          navigate('/doctor/appointments');
+        } else {
+          navigate('/patient/dashboard');
+        }
       }, 2000);
     } finally {
       setIsBooking(false);

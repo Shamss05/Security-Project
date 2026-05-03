@@ -20,6 +20,7 @@ import DoctorOwnProfile from '../pages/doctor/Profile';
 import AdminDashboard from '../pages/admin/Dashboard';
 import ManageUsers from '../pages/admin/ManageUsers';
 import ManageDoctors from '../pages/admin/ManageDoctors';
+import ManagePermissions from '../pages/admin/ManagePermissions';
 import AllBookings from '../pages/admin/AllBookings';
 
 const AppRoutes = () => {
@@ -40,7 +41,7 @@ const AppRoutes = () => {
 
       {/* Patient Protected Routes (Using PatientLayout with Top Nav) */}
       <Route path="/patient" element={
-        <ProtectedRoute allowedRoles={['patient']}>
+        <ProtectedRoute allowedRoles={['patient', 'doctor']}>
           <PatientLayout />
         </ProtectedRoute>
       }>
@@ -89,6 +90,7 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<AdminDashboard />} />
         <Route path="users" element={<ManageUsers />} />
         <Route path="doctors" element={<ManageDoctors />} />
+        <Route path="permissions" element={<ManagePermissions />} />
         <Route path="bookings" element={<AllBookings />} />
       </Route>
 

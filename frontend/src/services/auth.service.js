@@ -8,12 +8,12 @@ const parseName = (fullName = '') => {
 
 const inferRole = async () => {
   try {
-    await api.get('/clinic/admin/users/?page_size=1');
+    await api.get('/clinic/admin/users/?page_size=1', { _skipAuthError: true });
     return 'admin';
   } catch (_) {}
 
   try {
-    await api.get('/clinic/appointments/today/?page_size=1');
+    await api.get('/clinic/appointments/today/?page_size=1', { _skipAuthError: true });
     return 'doctor';
   } catch (_) {}
 
@@ -62,11 +62,40 @@ const authService = {
       name: payload.fullName || payload.email,
       fullName: payload.fullName || payload.email,
       role,
+      permissions: payload.permissions || [],
       image: profileImage,
     };
 
     localStorage.setItem('user', JSON.stringify(user));
     return { user, token: payload.access_token };
+  },
+
+  getMe: async () => {
+    try {
+      const response = await api.get('/auth/me/');
+      const payload = response.data?.data;
+      if (!payload) return null;
+
+      const user = {
+        id: payload.userId,
+        userId: payload.userId,
+        email: payload.email,
+        name: payload.fullName || payload.email,
+        fullName: payload.fullName || payload.email,
+        role: payload.role,
+        permissions: payload.permissions || [],
+      };
+      
+      // Merge with existing user data (like image) to not lose it
+      const currentUser = authService.getCurrentUser();
+      const merged = { ...currentUser, ...user };
+      
+      localStorage.setItem('user', JSON.stringify(merged));
+      return merged;
+    } catch (err) {
+      console.error('Failed to fetch user info:', err);
+      return null;
+    }
   },
   
   logout: async () => {

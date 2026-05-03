@@ -105,7 +105,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
-CORS_ALLOW_CREDENTIALS = env_bool("DJANGO_CORS_ALLOW_CREDENTIALS", False)
+CORS_ALLOW_CREDENTIALS = env_bool("DJANGO_CORS_ALLOW_CREDENTIALS", True)
 
 # Ensure custom auth CSRF header is allowed in CORS preflight requests.
 # (Used by cookie-based refresh/logout flows via X-Auth-CSRF)

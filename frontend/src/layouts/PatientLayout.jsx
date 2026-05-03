@@ -30,11 +30,15 @@ const PatientLayout = () => {
               <div className="hidden md:flex items-center ml-10 space-x-8">
                 <Link to="/" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">Home</Link>
                 <Link to="/doctors" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">Find Doctors</Link>
-                {isAuthenticated && user?.role === 'patient' && (
+                {isAuthenticated && (user?.role === 'patient' || (user?.role === 'doctor' && user?.permissions?.includes('clinic_management.add_appointment'))) && (
                   <>
                     <Link to="/patient/dashboard" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">My Dashboard</Link>
-                    <Link to="/patient/bookings" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">My Bookings</Link>
-                    <Link to="/patient/profile" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">Medical Profile</Link>
+                    {user?.permissions?.includes('clinic_management.view_appointment') && (
+                      <Link to="/patient/bookings" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">My Bookings</Link>
+                    )}
+                    {user?.permissions?.includes('clinic_management.view_medicalrecord') && (
+                      <Link to="/patient/profile" className="text-slate-600 hover:text-primary-600 font-medium transition-colors">Medical Profile</Link>
+                    )}
                   </>
                 )}
               </div>
@@ -43,7 +47,7 @@ const PatientLayout = () => {
             <div className="hidden md:flex items-center space-x-4">
               {isAuthenticated ? (
                 <div className="flex items-center space-x-4">
-                  <button className="p-2 text-slate-400 hover:text-primary-600 transition-colors">
+                  <button className={`p-2 text-slate-400 hover:text-primary-600 transition-colors ${!user?.permissions?.includes('clinic_management.view_notification') ? 'hidden' : ''}`}>
                     <Bell className="w-5 h-5" />
                   </button>
                   <div className="relative group">
@@ -70,6 +74,11 @@ const PatientLayout = () => {
                       <Link to="/patient/dashboard" className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium">My Dashboard</Link>
                       <Link to="/patient/bookings" className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium">My Bookings</Link>
                       <Link to="/patient/profile" className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium">Medical Profile</Link>
+                      {(user?.role === 'doctor' || user?.role === 'admin') && (
+                        <Link to={user?.role === 'doctor' ? "/doctor/availability" : "/admin/dashboard"} className="block px-4 py-2 text-sm text-primary-600 hover:bg-primary-50 font-bold border-t border-slate-50 mt-2">
+                          Switch to Dashboard
+                        </Link>
+                      )}
                       <hr className="my-2 border-slate-100" />
                       <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center space-x-2">
                         <LogOut className="w-4 h-4" />
@@ -99,12 +108,17 @@ const PatientLayout = () => {
           <div className="md:hidden bg-white border-t border-slate-100 px-4 pt-2 pb-6 space-y-1">
             <Link to="/" className="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 rounded-lg">Home</Link>
             <Link to="/doctors" className="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 rounded-lg">Find Doctors</Link>
-            {isAuthenticated && user?.role === 'patient' && (
+            {isAuthenticated && (user?.role === 'patient' || (user?.role === 'doctor' && user?.permissions?.includes('clinic_management.add_appointment'))) && (
               <>
                 <Link to="/patient/dashboard" className="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 rounded-lg">My Dashboard</Link>
                 <Link to="/patient/bookings" className="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 rounded-lg">My Bookings</Link>
                 <Link to="/patient/profile" className="block px-3 py-2 text-base font-medium text-slate-700 hover:bg-slate-50 rounded-lg">Medical Profile</Link>
               </>
+            )}
+            {isAuthenticated && (user?.role === 'doctor' || user?.role === 'admin') && (
+              <Link to={user?.role === 'doctor' ? "/doctor/availability" : "/admin/dashboard"} className="block px-3 py-2 text-base font-bold text-primary-600 hover:bg-primary-50 rounded-lg border-t border-slate-50 mt-2">
+                Switch to Dashboard
+              </Link>
             )}
             {isAuthenticated ? (
               <>

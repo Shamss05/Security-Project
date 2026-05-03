@@ -179,14 +179,21 @@ const DoctorDashboard = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <button className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-sm font-bold transition-all text-left px-6 flex items-center justify-between group">
-                    <span>Add Medical Record</span>
-                    <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </button>
-                  <button className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-sm font-bold transition-all text-left px-6 flex items-center justify-between group">
-                    <span>Manage Time Slots</span>
-                    <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </button>
+                  {user?.permissions?.includes('clinic_management.add_medicalrecord') &&
+                    user?.role !== 'admin' && (
+                    <button className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-sm font-bold transition-all text-left px-6 flex items-center justify-between group">
+                      <span>Add Medical Record</span>
+                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </button>
+                  )}
+                  {(user?.permissions?.includes('clinic_management.view_doctorschedule') || 
+                    user?.permissions?.includes('clinic_management.add_doctorschedule') || 
+                    user?.permissions?.includes('clinic_management.change_doctorschedule')) && (
+                    <button className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-sm font-bold transition-all text-left px-6 flex items-center justify-between group">
+                      <span>Manage Time Slots</span>
+                      <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </button>
+                  )}
                   <button className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-sm font-bold transition-all text-left px-6 flex items-center justify-between group">
                     <span>Patient Analytics</span>
                     <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

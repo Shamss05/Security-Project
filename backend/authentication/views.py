@@ -6,6 +6,8 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny
 from authentication.services.authService import AuthService
 from rest_framework.decorators import api_view, permission_classes
+from authentication.serializers import UserSerializer
+from rest_framework.permissions import IsAuthenticated
 
 
 def _resolve_response_status(service_response, success_status):
@@ -114,6 +116,16 @@ def _validate_cookie_csrf(request):
         return False
 
     return secrets.compare_digest(csrf_cookie_value, csrf_header_value)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def me(request):
+    serializer = UserSerializer(request.user)
+    return Response({
+        "status": "success",
+        "data": serializer.data
+    })
+
 
 @api_view(['POST'])
 @permission_classes([AllowAny])

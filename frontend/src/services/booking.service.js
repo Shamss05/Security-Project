@@ -31,12 +31,12 @@ const bookingService = {
       return listData(response).map(toUiAppointment);
     }
 
-    const response = await api.get('/clinic/appointments/');
+    const response = await api.get('/clinic/appointments/', { params: { as_role: role } });
     return listData(response).map(toUiAppointment);
   },
 
   getDoctorAppointments: async () => {
-    const response = await api.get('/clinic/appointments/');
+    const response = await api.get('/clinic/appointments/', { params: { as_role: 'doctor' } });
     return listData(response).map(toUiAppointment);
   },
 

@@ -54,7 +54,26 @@ const adminService = {
       role: user.role || 'patient',
       isActive: user.is_active,
       image: resolveAvatar(user.pfpUrl),
+      userPermissions: user.user_permissions || [],
     }));
+  },
+
+  getUserDetails: async (userId) => {
+    const response = await api.get(`/clinic/admin/users/${userId}/`);
+    const user = response.data;
+    return {
+      id: user.userId,
+      userId: user.userId,
+      name:
+        `${user.first_Name || ''} ${user.last_Name || ''}`.trim() ||
+        user.email ||
+        'Unknown User',
+      email: user.email,
+      role: user.role || 'patient',
+      isActive: user.is_active,
+      image: resolveAvatar(user.pfpUrl),
+      userPermissions: user.user_permissions || [],
+    };
   },
   
   updateUser: async (userId, data) => {
@@ -90,7 +109,24 @@ const adminService = {
       message: notif.message,
       sentAt: notif.sentAt,
     }));
-  }
+  },
+
+  getAllPermissions: async () => {
+    const response = await api.get('/clinic/admin/permissions/');
+    return listData(response);
+  },
+
+  getAllRoles: async () => {
+    const response = await api.get('/clinic/admin/roles/');
+    return listData(response);
+  },
+
+  updateRolePermissions: async (roleId, permissionIds) => {
+    const response = await api.patch(`/clinic/admin/roles/${roleId}/`, {
+      permission_ids: permissionIds,
+    });
+    return response.data;
+  },
 };
 
 export default adminService;

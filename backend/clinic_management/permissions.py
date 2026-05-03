@@ -12,15 +12,26 @@ def is_admin_user(user):
 
 
 def is_doctor_user(user):
-    return _in_group(user, "Doctor")
+    return user.is_authenticated and (
+        user.has_perm("clinic_management.view_doctorschedule") or _in_group(user, "Doctor")
+    )
 
 
 def is_patient_user(user):
-    return _in_group(user, "Patient")
+    return user.is_authenticated and (
+        user.has_perm("clinic_management.add_appointment") or _in_group(user, "Patient")
+    )
 
 
 class IsAdminUser(BasePermission):
     def has_permission(self, request, view):
+        return is_admin_user(request.user)
+
+
+class IsAdminOrReadOnly(BasePermission):
+    def has_permission(self, request, view):
+        if request.method in ["GET", "HEAD", "OPTIONS"]:
+            return True
         return is_admin_user(request.user)
 
 
